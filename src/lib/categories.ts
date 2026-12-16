@@ -72,6 +72,7 @@ export const METHOD_LABELS: Record<AllocationMethod, string> = {
   heating: 'Heizkosten (HeizkostenV)',
   manual: 'Manuelle Verteilung',
   percentage: 'Individuelle Verteilung (%)',
+  flat: 'Voller Betrag je Wohnung (nicht aufgeteilt)',
 };
 
 /** Kurzform für Tabellen/PDF. */
@@ -83,12 +84,13 @@ export const METHOD_SHORT: Record<AllocationMethod, string> = {
   heating: 'HeizkostenV',
   manual: 'Manuell',
   percentage: 'Prozent',
+  flat: 'voller Betrag',
 };
 
 /** Kostengruppen mit Zwischensumme auf der Abrechnung. */
-export const GROUPS: { key: string; label: string; total: string }[] = [
-  { key: 'betriebskosten', label: 'Betriebskosten', total: 'Total Betriebskosten' },
-  { key: 'muell', label: 'Müllabfuhrgebühr', total: 'Total Müllabfuhrgebühr' },
-  { key: 'wasser', label: 'Wasserabrechnung', total: 'Total Wasserabrechnung' },
+export const GROUPS: { key: string; label: string; total: string; short: string }[] = [
+  { key: 'betriebskosten', label: 'Betriebskosten', total: 'Total Betriebskosten', short: 'Betriebskosten' },
+  { key: 'muell', label: 'Müllabfuhrgebühr', total: 'Müllabfuhrgebühr', short: 'Müllabfuhr' },
+  { key: 'wasser', label: 'Wasserabrechnung', total: 'Total Wasserabrechnung', short: 'Wasser' },
 ];
 export const groupByKey = (key: string) => GROUPS.find((g) => g.key === key);

@@ -37,6 +37,14 @@ export function BuildingSection({ data, update }: { data: AppData; update: Updat
           <TextInput className="col-span-2 sm:col-span-1" label="Abrechnungsjahr" value={b.billingYear} onChange={(v) => set({ billingYear: v })} numeric />
           <TextInput label="Zeitraum von" type="date" value={b.periodStart} onChange={(v) => set({ periodStart: v })} />
           <TextInput label="Zeitraum bis" type="date" value={b.periodEnd} onChange={(v) => set({ periodEnd: v })} />
+          <TextInput
+            className="col-span-2 sm:col-span-3"
+            label="Zahlungsfrist (Nachzahlung / Erstattung bis)"
+            type="date"
+            value={b.paymentDeadline}
+            onChange={(v) => set({ paymentDeadline: v })}
+            hint="Erscheint auf jeder Abrechnung. Leer = „innerhalb von 30 Tagen“."
+          />
         </div>
       </div>
 

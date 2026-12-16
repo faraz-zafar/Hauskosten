@@ -1,6 +1,7 @@
 import Decimal from 'decimal.js';
 import type { CalculationResult } from '../lib/engine';
 import { fmtEUR } from '../lib/format';
+import { mainRows } from '../lib/statement';
 import { Badge } from './ui';
 import { StatusIcon } from './ExpensesSection';
 
@@ -88,10 +89,10 @@ export function SummarySection({ calc }: { calc: CalculationResult }) {
               {a.occupied && (
                 <table className="w-full border-t border-slate-100 text-sm">
                   <tbody>
-                    {a.lines.map((l) => (
-                      <tr key={l.result.expense.id} className="border-b border-slate-50">
-                        <td className="px-4 py-1.5">{l.result.expense.name}</td>
-                        <td className="px-4 py-1.5 text-right tabular">{fmtEUR(l.share)}</td>
+                    {mainRows(a).map((r) => (
+                      <tr key={r.key} className="border-b border-slate-50">
+                        <td className="px-4 py-1.5">{r.short}</td>
+                        <td className="px-4 py-1.5 text-right tabular">{fmtEUR(r.share)}</td>
                       </tr>
                     ))}
                     <tr className="font-semibold">

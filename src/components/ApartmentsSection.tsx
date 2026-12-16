@@ -2,7 +2,7 @@ import { ChevronDown, Copy, Minus, Plus, Trash2, UserPlus, X } from 'lucide-reac
 import { useState } from 'react';
 import { num } from '../lib/engine';
 import { fmtNum } from '../lib/format';
-import { newApartment, uid } from '../lib/sample';
+import { floorName, newApartment, uid } from '../lib/sample';
 import type { Apartment } from '../lib/types';
 import type { Update } from './BuildingSection';
 import { Badge, Button, Card, NumInput, TextInput, Toggle } from './ui';
@@ -16,7 +16,7 @@ export function ApartmentsSection({ data, update }: { data: AppData; update: Upd
 
   const add = () => {
     const a = newApartment({
-      name: `Wohnung ${data.apartments.length + 1}`,
+      ...floorName(data.apartments.length),
       occupancyStart: data.building.periodStart,
       occupancyEnd: data.building.periodEnd,
     });
@@ -30,7 +30,7 @@ export function ApartmentsSection({ data, update }: { data: AppData; update: Upd
     if (target > current) {
       const added = Array.from({ length: target - current }, (_, i) =>
         newApartment({
-          name: `Wohnung ${current + i + 1}`,
+          ...floorName(current + i),
           occupancyStart: data.building.periodStart,
           occupancyEnd: data.building.periodEnd,
         }),

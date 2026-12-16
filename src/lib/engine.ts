@@ -410,6 +410,8 @@ export interface ExpenseResult {
   methodLabel: string;
   /** false = Betrag noch nicht eingetragen (Position erscheint nicht auf der Abrechnung). */
   entered: boolean;
+  /** Nur bei "Voller Betrag je Wohnung": eingegebener Betrag je Wohnung. */
+  unitAmount?: Decimal;
 }
 
 export function billingPeriod(b: Building): Period | null {
@@ -485,6 +487,25 @@ export function calculateExpense(expense: Expense, data: AppData): ExpenseResult
     }
     res.landlordShare = amount;
     res.distributed = amount;
+    res.difference = ZERO;
+    res.ok = true;
+    return res;
+  }
+
+  // Voller Betrag je Wohnung: jede vermietete Wohnung trägt den eingegebenen Betrag unverändert.
+  if (expense.method === 'flat') {
+    let count = 0;
+    for (const a of apartments) {
+      const occ = occupiedDays(a, period) > 0;
+      res.shares[a.id] = occ ? amount : ZERO;
+      res.basis[a.id] = occ ? '–' : 'Leerstand';
+      if (occ) count++;
+    }
+    res.unitAmount = amount;
+    res.amount = amount.times(count);
+    res.totalBasis = '–';
+    res.tenantTotal = res.amount;
+    res.distributed = res.amount;
     res.difference = ZERO;
     res.ok = true;
     return res;

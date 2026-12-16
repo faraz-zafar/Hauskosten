@@ -30,18 +30,23 @@ export function statementModel(apt: ApartmentResult, calc: CalculationResult, da
         occ ? `${fmtDate(isoFromDay(occ.start))} – ${fmtDate(isoFromDay(occ.end))} (${periodDays(occ)} Tage)` : '–',
       ],
     ] as [string, string][],
-    blocks: buildBlocks(apt),
+    rows: buildRows(apt),
     totalCosts: fmtEUR(apt.totalCosts),
     advances: fmtEUR(apt.advances.total),
     advanceMonths: apt.advances.paidMonths,
     balance: fmtEUR(apt.balance.abs()),
     kind: apt.kind,
     resultLabel: apt.kind === 'nachzahlung' ? 'Nachzahlung' : apt.kind === 'guthaben' ? 'Guthaben' : 'Ausgeglichen',
+    paymentDeadline: b.paymentDeadline ? fmtDate(b.paymentDeadline) : null,
     paymentText:
       apt.kind === 'nachzahlung'
-        ? `Bitte überweisen Sie den Nachzahlungsbetrag von ${fmtEUR(apt.balance)} innerhalb von 30 Tagen nach Erhalt dieser Abrechnung${b.landlordIban ? ` auf das Konto IBAN ${b.landlordIban}` : ''}.`
+        ? `Bitte überweisen Sie den Nachzahlungsbetrag von ${fmtEUR(apt.balance)} ${
+            b.paymentDeadline ? `bis spätestens ${fmtDate(b.paymentDeadline)}` : 'innerhalb von 30 Tagen nach Erhalt dieser Abrechnung'
+          }${b.landlordIban ? ` auf das Konto IBAN ${b.landlordIban}` : ''}.`
         : apt.kind === 'guthaben'
-          ? `Ihr Guthaben von ${fmtEUR(apt.balance.abs())} wird Ihnen innerhalb von 30 Tagen erstattet bzw. mit der nächsten Mietzahlung verrechnet.`
+          ? `Ihr Guthaben von ${fmtEUR(apt.balance.abs())} wird Ihnen ${
+              b.paymentDeadline ? `bis zum ${fmtDate(b.paymentDeadline)}` : 'innerhalb von 30 Tagen'
+            } erstattet bzw. mit der nächsten Mietzahlung verrechnet.`
           : 'Ihre Vorauszahlungen decken die angefallenen Kosten genau.',
     notes: b.notes,
     date: fmtDate(todayISO()),
@@ -59,16 +64,24 @@ export interface StatementLine {
   share: string;
 }
 
-/** Block = Gruppe mit Zwischensumme (z. B. "Total Betriebskosten") oder einzelne Position. */
-export interface StatementBlock {
-  label: string | null;
-  totalLabel: string | null;
-  total: string;
-  share: string;
-  lines: StatementLine[];
+export interface MainRow {
+  key: string;
+  /** Bezeichnung auf der Abrechnung, z. B. "Total Betriebskosten". */
+  name: string;
+  /** Kurzbezeichnung für Übersichten, z. B. "Betriebskosten". */
+  short: string;
+  total: Decimal;
+  share: Decimal;
+  method: string;
+  totalBasis: string;
+  basis: string;
 }
 
-function buildBlocks(apt: ApartmentResult): StatementBlock[] {
+/**
+ * Hauptzeilen: Gruppen (z. B. "Total Betriebskosten") werden zu einer Zeile zusammengefasst
+ * (Summe der Unterpositionen), Einzelpositionen bleiben eine Zeile.
+ */
+export function mainRows(apt: ApartmentResult): MainRow[] {
   const blocks: { key: string | null; lines: typeof apt.lines }[] = [];
   for (const l of apt.lines) {
     const g = groupByKey(l.result.expense.group);
@@ -78,23 +91,31 @@ function buildBlocks(apt: ApartmentResult): StatementBlock[] {
   }
   return blocks.map((b) => {
     const g = b.key ? groupByKey(b.key)! : null;
-    const total = b.lines.reduce((s, l) => s.plus(l.result.amount), new Decimal(0));
-    const share = b.lines.reduce((s, l) => s.plus(l.share), new Decimal(0));
+    const first = b.lines[0];
+    const same = (f: (l: (typeof b.lines)[number]) => string) => b.lines.every((l) => f(l) === f(first));
+    const sameMethod = same((l) => l.result.methodLabel);
     return {
-      label: g?.label ?? null,
-      totalLabel: g?.total ?? null,
-      total: fmtEUR(total),
-      share: fmtEUR(share),
-      lines: b.lines.map((l) => ({
-        name: l.result.expense.name,
-        total: fmtEUR(l.result.amount),
-        method: l.result.methodLabel,
-        totalBasis: l.result.totalBasis,
-        basis: l.basis,
-        share: fmtEUR(l.share),
-      })),
+      key: g ? g.key : first.result.expense.id,
+      name: g ? g.total : first.result.expense.name,
+      short: g ? g.short : first.result.expense.name,
+      total: b.lines.reduce((s, l) => s.plus(l.result.unitAmount ?? l.result.amount), new Decimal(0)),
+      share: b.lines.reduce((s, l) => s.plus(l.share), new Decimal(0)),
+      method: sameMethod ? first.result.methodLabel : 'gemischt',
+      totalBasis: sameMethod && same((l) => l.result.totalBasis) ? first.result.totalBasis : '–',
+      basis: sameMethod && same((l) => l.basis) ? first.basis : '–',
     };
   });
+}
+
+function buildRows(apt: ApartmentResult): StatementLine[] {
+  return mainRows(apt).map((r) => ({
+    name: r.name,
+    total: fmtEUR(r.total),
+    method: r.method,
+    totalBasis: r.totalBasis,
+    basis: r.basis,
+    share: fmtEUR(r.share),
+  }));
 }
 
 export type StatementModel = ReturnType<typeof statementModel>;

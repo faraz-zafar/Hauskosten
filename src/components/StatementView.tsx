@@ -161,31 +161,16 @@ export function StatementDocument({ apt, calc, data }: { apt: ApartmentResult; c
       <h2 className="mt-6 mb-2 font-semibold">Aufstellung der Betriebskosten</h2>
       {/* Handy: Kartenliste; ab sm: Tabelle */}
       <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 sm:hidden">
-        {m.blocks.map((b, bi) => (
-          <div key={bi}>
-            {b.label && <div className="bg-slate-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600">{b.label}</div>}
-            <div className={b.label ? 'divide-y divide-slate-100 border-l-4 border-slate-100' : ''}>
-              {b.lines.map((l, i) => (
-                <div key={i} className="p-3">
-                  <div className="flex justify-between gap-3">
-                    <span className="font-medium">{l.name}</span>
-                    <span className={`tabular ${b.label ? '' : 'font-semibold'}`}>{l.share}</span>
-                  </div>
-                  <div className="mt-0.5 text-xs text-slate-500">
-                    {l.total} · {l.method} · {l.basis} von {l.totalBasis}
-                  </div>
-                </div>
-              ))}
+        {m.rows.map((l, i) => (
+          <div key={i} className="p-3">
+            <div className="flex justify-between gap-3">
+              <span className="font-medium">{l.name}</span>
+              <span className="font-semibold tabular">{l.share}</span>
             </div>
-            {b.totalLabel && (
-              <div className="flex justify-between gap-3 border-t border-slate-200 px-3 py-2.5 font-semibold">
-                <span>
-                  {b.totalLabel}
-                  <span className="block text-xs font-normal text-slate-500">Gesamt {b.total}</span>
-                </span>
-                <span className="tabular">{b.share}</span>
-              </div>
-            )}
+            <div className="mt-0.5 text-xs text-slate-500">
+              {l.total} · {l.method}
+              {l.basis !== '–' && ` · ${l.basis} von ${l.totalBasis}`}
+            </div>
           </div>
         ))}
         <div className="flex justify-between bg-slate-100 p-3 font-semibold">
@@ -205,33 +190,16 @@ export function StatementDocument({ apt, calc, data }: { apt: ApartmentResult; c
           </tr>
         </thead>
         <tbody>
-          {m.blocks.map((b, bi) => [
-            b.label && (
-              <tr key={`g${bi}`} className="bg-slate-200/70">
-                <td colSpan={6} className="px-2 py-1.5 font-semibold">
-                  {b.label}
-                </td>
-              </tr>
-            ),
-            ...b.lines.map((l, i) => (
-              <tr key={`${bi}-${i}`} className="border-b border-slate-100">
-                <td className={`py-1.5 pr-2 ${b.label ? 'pl-5' : 'pl-2'}`}>{l.name}</td>
-                <td className="px-2 py-1.5 text-right tabular">{l.total}</td>
-                <td className="px-2 py-1.5">{l.method}</td>
-                <td className="px-2 py-1.5">{l.totalBasis}</td>
-                <td className="px-2 py-1.5">{l.basis}</td>
-                <td className={`px-2 py-1.5 text-right tabular ${b.label ? '' : 'font-semibold'}`}>{l.share}</td>
-              </tr>
-            )),
-            b.totalLabel && (
-              <tr key={`t${bi}`} className="border-b border-slate-200 font-semibold">
-                <td className="px-2 py-1.5">{b.totalLabel}</td>
-                <td className="px-2 py-1.5 text-right tabular">{b.total}</td>
-                <td colSpan={3} />
-                <td className="px-2 py-1.5 text-right tabular">{b.share}</td>
-              </tr>
-            ),
-          ])}
+          {m.rows.map((l, i) => (
+            <tr key={i} className="odd:bg-white even:bg-slate-50">
+              <td className="px-2 py-1.5">{l.name}</td>
+              <td className="px-2 py-1.5 text-right tabular">{l.total}</td>
+              <td className="px-2 py-1.5">{l.method}</td>
+              <td className="px-2 py-1.5">{l.totalBasis}</td>
+              <td className="px-2 py-1.5">{l.basis}</td>
+              <td className="px-2 py-1.5 text-right font-semibold tabular">{l.share}</td>
+            </tr>
+          ))}
         </tbody>
         <tfoot className="bg-slate-100 font-semibold">
           <tr>
@@ -257,6 +225,12 @@ export function StatementDocument({ apt, calc, data }: { apt: ApartmentResult; c
           <span>{m.resultLabel}</span>
           <span className="tabular">{m.balance}</span>
         </div>
+        {m.paymentDeadline && m.kind !== 'ausgeglichen' && (
+          <div className="flex justify-between border-t border-slate-100 px-3 py-2">
+            <span>{m.kind === 'nachzahlung' ? 'Zahlbar bis' : 'Erstattung bis'}</span>
+            <span className="font-semibold tabular">{m.paymentDeadline}</span>
+          </div>
+        )}
       </div>
 
       <p className="mt-4">{m.paymentText}</p>

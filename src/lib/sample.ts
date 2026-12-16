@@ -22,6 +22,23 @@ export function newApartment(partial: Partial<Apartment> = {}): Apartment {
   };
 }
 
+/** Etagenbezeichnung nach Position: 0 = Erdgeschoss, 1 = 1. Obergeschoss, … */
+export function floorName(index: number): { name: string; floor: string } {
+  return index === 0 ? { name: 'Erdgeschoss', floor: 'EG' } : { name: `${index}. Obergeschoss`, floor: `${index}. OG` };
+}
+
+/** Benennt automatisch vergebene Namen ("Wohnung 1", "Wohnung 2", …) in Etagen um. */
+export function renameDefaultApartments(data: AppData): AppData {
+  let changed = false;
+  const apartments = data.apartments.map((a, i) => {
+    if (a.name.trim() !== `Wohnung ${i + 1}`) return a;
+    changed = true;
+    const f = floorName(i);
+    return { ...a, name: f.name, floor: a.floor.trim() ? a.floor : f.floor };
+  });
+  return changed ? { ...data, apartments } : data;
+}
+
 export function newExpense(category = 'sonstige', partial: Partial<Expense> = {}): Expense {
   const cat = categoryByKey(category);
   return {
@@ -60,15 +77,21 @@ export const EXPENSE_TEMPLATE: { id: string; group: string; category: string; na
   { id: 'muell80', group: 'muell', category: 'muell', name: '1 × 80 L Behälter', method: 'persons' },
   { id: 'muell120', group: 'muell', category: 'muell', name: '1 × 120 L Behälter', method: 'persons' },
   { id: 'entwaesserung', group: '', category: 'entwaesserung', name: 'Entwässerung', method: 'area' },
-  { id: 'stromabrechnung', group: '', category: 'allgemeinstrom', name: 'Stromabrechnung', method: 'area' },
+  { id: 'stromabrechnung', group: '', category: 'allgemeinstrom', name: 'Stromabrechnung', method: 'units' },
   { id: 'trinkwasser', group: 'wasser', category: 'frischwasser', name: 'Trinkwasser', method: 'persons' },
   { id: 'abwasser', group: 'wasser', category: 'abwasser', name: 'Abwassergebühr', method: 'persons' },
-  { id: 'thermenwartung', group: '', category: 'wartung_heizung', name: 'Thermenwartung', method: 'area' },
+  { id: 'thermenwartung', group: '', category: 'wartung_heizung', name: 'Thermenwartung', method: 'flat' },
+];
+
+/** Einmalige Umstellungen: ältere Daten mit der alten Voreinstellung erhalten die neue. */
+const MIGRATIONS: { key: string; id: string; from: Expense['method']; to: Expense['method'] }[] = [
+  { key: 'thermenwartung-flat', id: 'thermenwartung', from: 'area', to: 'flat' },
+  { key: 'stromabrechnung-units', id: 'stromabrechnung', from: 'area', to: 'units' },
 ];
 
 export function defaultExpenses(amounts: Record<string, string> = {}): Expense[] {
   return EXPENSE_TEMPLATE.map((t) =>
-    newExpense(t.category, { id: t.id, name: t.name, group: t.group, method: t.method, fixed: true, amount: amounts[t.id] ?? '' }),
+    newExpense(t.category, { id: t.id, name: t.name, group: t.group, method: t.method, fixed: true, migrated: MIGRATIONS.map((m) => m.key), amount: amounts[t.id] ?? '' }),
   );
 }
 
@@ -79,6 +102,17 @@ export function ensureTemplate(data: AppData): AppData {
   let insertAt = 0;
   for (const t of defaultExpenses()) {
     const i = expenses.findIndex((e) => e.id === t.id);
+    // Einmalige, vom Nutzer gewünschte Umstellung alter Voreinstellungen
+    if (i >= 0) {
+      for (const m of MIGRATIONS) {
+        const e = expenses[i];
+        const done = e.migrated?.includes(m.key) || (m.key === 'thermenwartung-flat' && e.flatMigrated);
+        if (e.id === m.id && !done) {
+          expenses[i] = { ...e, method: e.method === m.from ? m.to : e.method, migrated: [...(e.migrated ?? []), m.key] };
+          changed = true;
+        }
+      }
+    }
     if (i >= 0) insertAt = i + 1;
     else {
       expenses.splice(insertAt, 0, t);
@@ -107,6 +141,7 @@ export function emptyData(): AppData {
       billingYear: String(y),
       periodStart: `${y}-01-01`,
       periodEnd: `${y}-12-31`,
+      paymentDeadline: '',
       notes: '',
     },
     settings: { childWeight: '1', vacantPersons: '1' },
@@ -155,6 +190,7 @@ export function sampleData(): AppData {
       billingYear: '2025',
       periodStart: '2025-04-01',
       periodEnd: '2025-12-31',
+      paymentDeadline: '2026-03-31',
       notes: '',
     },
     settings: { childWeight: '1', vacantPersons: '1' },

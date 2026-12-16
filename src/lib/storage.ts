@@ -33,13 +33,15 @@ const ExpenseSchema = z.object({
   invoiceDate: str,
   periodStart: str,
   periodEnd: str,
-  method: z.enum(['area', 'persons', 'units', 'consumption', 'heating', 'manual', 'percentage']),
+  method: z.enum(['area', 'persons', 'units', 'consumption', 'heating', 'manual', 'percentage', 'flat']),
   notes: str,
   recoverable: z.boolean().catch(true),
   includeVacantUnits: z.boolean().catch(true),
   heatingBasePercent: strDef('30'),
   consumptionUnit: strDef('m³'),
   values: z.record(z.string(), z.string()).catch({}),
+  flatMigrated: z.boolean().optional(),
+  migrated: z.array(z.string()).optional(),
 });
 
 export const AppDataSchema = z.object({
@@ -58,6 +60,7 @@ export const AppDataSchema = z.object({
     billingYear: str,
     periodStart: str,
     periodEnd: str,
+    paymentDeadline: str,
     notes: str,
   }),
   settings: z.object({ childWeight: strDef('1'), vacantPersons: strDef('1') }),

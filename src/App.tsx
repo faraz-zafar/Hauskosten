@@ -11,14 +11,14 @@ import { calculateAll } from './lib/engine';
 import { fmtDate, fmtEUR, fmtNum, slug } from './lib/format';
 import { pdfBlob, zipBlob } from './lib/pdfLazy';
 import { downloadBlob, statementFilename } from './lib/statement';
-import { emptyData, ensureTemplate, sampleData } from './lib/sample';
+import { emptyData, ensureTemplate, renameDefaultApartments, sampleData } from './lib/sample';
 import { clearData, loadData, parseAppData, saveData } from './lib/storage';
 import type { AppData } from './lib/types';
 
 export default function App() {
   const [data, setData] = useState<AppData>(() => {
     const saved = loadData();
-    return saved ? ensureTemplate(saved) : emptyData();
+    return saved ? renameDefaultApartments(ensureTemplate(saved)) : emptyData();
   });
   const [viewId, setViewId] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -52,7 +52,7 @@ export default function App() {
   const importJson = async (f: File) => {
     try {
       const parsed = parseAppData(JSON.parse(await f.text()));
-      if (confirm('Aktuelle Daten durch die importierte Datei ersetzen?')) update(() => ensureTemplate(parsed));
+      if (confirm('Aktuelle Daten durch die importierte Datei ersetzen?')) update(() => renameDefaultApartments(ensureTemplate(parsed)));
     } catch {
       alert('Die Datei konnte nicht gelesen werden. Bitte eine gültige Export-Datei wählen.');
     }

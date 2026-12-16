@@ -10,7 +10,7 @@ import {
   reconcileRoundingDifferences,
   toPeriod,
 } from './engine';
-import { defaultExpenses, emptyData, ensureTemplate, newApartment, newExpense, sampleData } from './sample';
+import { defaultExpenses, emptyData, ensureTemplate, floorName, newApartment, newExpense, renameDefaultApartments, sampleData } from './sample';
 import { statementModel } from './statement';
 import { LANDLORD, type AppData } from './types';
 
@@ -46,10 +46,10 @@ describe('Testszenario (Spezifikation Abschnitt 12)', () => {
     }
   });
 
-  it('Summe aller Mieteranteile + Leerstand = Gesamtkosten 4.997,45 €', () => {
-    expect(eur(res.totals.expenses)).toBe('4997.45');
+  it('Summe aller Mieteranteile + Leerstand = Gesamtkosten 5.736,11 € (Thermenwartung 3 × voll)', () => {
+    expect(eur(res.totals.expenses)).toBe('5736.11');
     const tenants = res.apartments.reduce((s, a) => s.plus(a.totalCosts), d(0));
-    expect(eur(tenants.plus(res.totals.landlordShare))).toBe('4997.45');
+    expect(eur(tenants.plus(res.totals.landlordShare))).toBe('5736.11');
   });
 
   it('verteilt nach Wohnfläche korrekt (Leerstand trägt Vermieter)', () => {
@@ -285,20 +285,23 @@ describe('Feste Kostenpositionen (Vorlage)', () => {
     expect(eur(eg.totalCosts)).toBe('95.00'); // 320 × 75/320 + 90 × 2/9
   });
 
-  it('Gruppensummen: Total Betriebskosten / Müll / Wasser', () => {
+  it('Abrechnung zeigt nur Hauptzeilen mit Summen der Unterpositionen', () => {
     const data = sampleData();
     const res = calculateAll(data);
     const eg = res.apartments.find((a) => a.apartment.id === 'eg')!;
     const m = statementModel(eg, res, data);
-    expect(m.blocks.map((b) => b.totalLabel ?? b.lines[0].name)).toEqual([
-      'Total Betriebskosten', 'Total Müllabfuhrgebühr', 'Entwässerung', 'Stromabrechnung', 'Total Wasserabrechnung', 'Thermenwartung',
+    expect(m.rows.map((r) => r.name)).toEqual([
+      'Total Betriebskosten', 'Müllabfuhrgebühr', 'Entwässerung', 'Stromabrechnung', 'Total Wasserabrechnung', 'Thermenwartung',
     ]);
-    const bk = m.blocks[0];
+    const sumOf = (group: string) =>
+      eg.lines.filter((l) => l.result.expense.group === group).reduce((s, l) => s.plus(l.share), d(0));
+    const money = (x: Decimal) => `${x.toFixed(2).replace('.', ',')} €`;
+    const bk = m.rows[0];
     expect(bk.total.replace(/\s/g, ' ')).toBe('2.741,08 €');
-    expect(bk.lines).toHaveLength(6);
-    // Zwischensumme = Summe der Einzelanteile
-    const sumLines = eg.lines.filter((l) => l.result.expense.group === 'betriebskosten').reduce((s, l) => s.plus(l.share), d(0));
-    expect(bk.share.replace(/\s/g, ' ')).toBe(`${eur(sumLines).replace('.', ',')} €`);
+    expect(bk.method).toBe('Wohnfläche');
+    expect(bk.share.replace(/\s/g, ' ')).toBe(money(sumOf('betriebskosten')));
+    expect(m.rows[1].share.replace(/\s/g, ' ')).toBe(money(sumOf('muell')));
+    expect(m.rows[4].share.replace(/\s/g, ' ')).toBe(money(sumOf('wasser')));
   });
 });
 
@@ -346,5 +349,97 @@ describe('ensureTemplate', () => {
     expect(ids.indexOf('stromabrechnung')).toBe(ids.indexOf('entwaesserung') + 1);
     expect(fixed.expenses[0].amount).toBe('100');
     expect(fixed.expenses).toHaveLength(13);
+  });
+});
+
+describe('Thermenwartung: voller Betrag je Wohnung', () => {
+  it('jede vermietete Wohnung zahlt den Betrag unverändert, Leerstand nichts', () => {
+    const data = sampleData();
+    const r = calculateAll(data).expenses.find((x) => x.expense.id === 'thermenwartung')!;
+    expect(r.expense.method).toBe('flat');
+    expect(eur(r.shares.eg)).toBe('369.33');
+    expect(eur(r.shares.og1)).toBe('369.33');
+    expect(eur(r.shares.og3)).toBe('369.33');
+    expect(eur(r.shares.og2)).toBe('0.00');
+    expect(eur(r.amount)).toBe(eur(d('369.33').times(3)));
+    expect(r.ok).toBe(true);
+  });
+
+  it('auf der Abrechnung steht der eingegebene Betrag', () => {
+    const data = sampleData();
+    const res = calculateAll(data);
+    const m = statementModel(res.apartments[0], res, data);
+    const row = m.rows.find((r) => r.name === 'Thermenwartung')!;
+    expect(row.total.replace(/\s/g, ' ')).toBe('369,33 €');
+    expect(row.share.replace(/\s/g, ' ')).toBe('369,33 €');
+  });
+
+  it('ältere Daten (Wohnfläche) werden einmalig umgestellt', () => {
+    const old = emptyData();
+    old.expenses = old.expenses.map((e) => (e.id === 'thermenwartung' ? { ...e, method: 'area' as const, flatMigrated: undefined, migrated: undefined } : e));
+    expect(ensureTemplate(old).expenses.find((e) => e.id === 'thermenwartung')!.method).toBe('flat');
+  });
+});
+
+describe('Zahlungsfrist & Übersicht', () => {
+  it('Zahlungsfrist erscheint im Zahlungstext', () => {
+    const data = sampleData();
+    data.building.paymentDeadline = '2026-03-31';
+    const res = calculateAll(data);
+    const nach = res.apartments.find((a) => a.kind === 'nachzahlung')!;
+    expect(statementModel(nach, res, data).paymentText).toContain('bis spätestens 31.03.2026');
+    expect(statementModel(nach, res, data).paymentDeadline).toBe('31.03.2026');
+    data.building.paymentDeadline = '';
+    expect(statementModel(nach, calculateAll(data), data).paymentText).toContain('innerhalb von 30 Tagen');
+  });
+
+  it('Kurzbezeichnungen der Hauptzeilen für die Übersicht', async () => {
+    const { mainRows } = await import('./statement');
+    const res = calculateAll(sampleData());
+    const rows = mainRows(res.apartments[0]);
+    expect(rows.map((r) => r.short)).toEqual(['Betriebskosten', 'Müllabfuhr', 'Entwässerung', 'Stromabrechnung', 'Wasser', 'Thermenwartung']);
+    expect(eur(rows.reduce((s, r) => s.plus(r.share), d(0)))).toBe(eur(res.apartments[0].totalCosts));
+  });
+});
+
+describe('Stromabrechnung nach Wohneinheiten', () => {
+  it('wird gleichmäßig je Wohnung verteilt, Leerstand trägt der Vermieter', () => {
+    const res = calculateAll(sampleData()); // 163,33 € / 4 Wohnungen (eine leer)
+    const r = res.expenses.find((x) => x.expense.id === 'stromabrechnung')!;
+    expect(r.expense.method).toBe('units');
+    expect([r.shares.eg, r.shares.og1, r.shares.og3].map(eur)).toEqual(['40.84', '40.83', '40.83']);
+    expect(eur(r.landlordShare)).toBe('40.83');
+  });
+
+  it('3 Wohnungen ohne Leerstand: je ein Drittel', () => {
+    const data = sampleData();
+    data.apartments = data.apartments.filter((a) => a.id !== 'og2');
+    data.expenses = defaultExpenses({ stromabrechnung: '90' });
+    const r = calculateAll(data).expenses.find((x) => x.expense.id === 'stromabrechnung')!;
+    expect([r.shares.eg, r.shares.og1, r.shares.og3].map(eur)).toEqual(['30.00', '30.00', '30.00']);
+  });
+
+  it('ältere Daten (Wohnfläche) werden einmalig umgestellt, spätere Änderungen bleiben', () => {
+    const old = emptyData();
+    old.expenses = old.expenses.map((e) => (e.id === 'stromabrechnung' ? { ...e, method: 'area' as const, migrated: undefined } : e));
+    const once = ensureTemplate(old);
+    expect(once.expenses.find((e) => e.id === 'stromabrechnung')!.method).toBe('units');
+    // Nutzer stellt bewusst zurück auf Wohnfläche → bleibt so
+    once.expenses = once.expenses.map((e) => (e.id === 'stromabrechnung' ? { ...e, method: 'area' as const } : e));
+    expect(ensureTemplate(once).expenses.find((e) => e.id === 'stromabrechnung')!.method).toBe('area');
+  });
+});
+
+describe('Etagennamen', () => {
+  it('Erdgeschoss, 1. Obergeschoss, 2. Obergeschoss …', () => {
+    expect([0, 1, 2, 3].map((i) => floorName(i).name)).toEqual(['Erdgeschoss', '1. Obergeschoss', '2. Obergeschoss', '3. Obergeschoss']);
+    expect(floorName(1).floor).toBe('1. OG');
+  });
+
+  it('benennt nur automatische Namen um, eigene Namen bleiben', () => {
+    const data = emptyData();
+    data.apartments = [newApartment({ name: 'Wohnung 1' }), newApartment({ name: 'Dachwohnung' }), newApartment({ name: 'Wohnung 3' })];
+    const out = renameDefaultApartments(data).apartments.map((a) => a.name);
+    expect(out).toEqual(['Erdgeschoss', 'Dachwohnung', '2. Obergeschoss']);
   });
 });

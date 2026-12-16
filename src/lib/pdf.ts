@@ -74,27 +74,7 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
     margin: { left: L, right: 20, bottom: 22 },
     theme: 'striped',
     head: [['Kostenart', 'Gesamtkosten', 'Schlüssel', 'Basis gesamt', 'Ihre Basis', 'Ihr Anteil']],
-    body: m.blocks.flatMap((b) => {
-      if (!b.label) return b.lines.map((l) => [l.name, l.total, l.method, l.totalBasis, l.basis, l.share]);
-      const pad = { top: 1.2, bottom: 1.2, left: 5, right: 1.2 };
-      return [
-        [{ content: b.label, colSpan: 6, styles: { fontStyle: 'bold', fillColor: [226, 232, 240] } }],
-        ...b.lines.map((l) => [
-          { content: l.name, styles: { cellPadding: pad } },
-          l.total,
-          l.method,
-          l.totalBasis,
-          l.basis,
-          { content: l.share, styles: { fontStyle: 'normal' } },
-        ]),
-        [
-          { content: b.totalLabel, styles: { fontStyle: 'bold', fillColor: [255, 255, 255] } },
-          { content: b.total, styles: { fontStyle: 'bold', fillColor: [255, 255, 255] } },
-          { content: '', colSpan: 3, styles: { fillColor: [255, 255, 255] } },
-          { content: b.share, styles: { fontStyle: 'bold', fillColor: [255, 255, 255] } },
-        ],
-      ] as any[];
-    }),
+    body: m.rows.map((l) => [l.name, l.total, l.method, l.totalBasis, l.basis, l.share]),
     foot: [[{ content: 'Summe Ihrer Betriebskosten', colSpan: 5 }, m.totalCosts]],
     styles: { fontSize: 8, cellPadding: 1.2, textColor: DARK, overflow: 'linebreak', valign: 'middle' },
     headStyles: { fillColor: DARK, textColor: 255, fontStyle: 'bold' },
@@ -135,6 +115,9 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
       ['Ihre Betriebskosten gesamt', m.totalCosts],
       [`Geleistete Vorauszahlungen (${m.advanceMonths} Monate)`, `– ${m.advances}`],
       [m.resultLabel, m.balance],
+      ...(m.paymentDeadline && m.kind !== 'ausgeglichen'
+        ? [[m.kind === 'nachzahlung' ? 'Zahlbar bis' : 'Erstattung bis', m.paymentDeadline]]
+        : []),
     ],
     didParseCell: (h) => {
       if (h.row.index === 2) {
@@ -184,7 +167,7 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
   doc.line(R - 50, y, R, y);
   doc.setFontSize(8);
   doc.setTextColor(...GREY);
-  doc.text(`Unterschrift Vermieter (${m.landlord.name || ''})`, L, y + 4);
+  doc.text(m.landlord.name ? `Unterschrift Vermieter (${m.landlord.name})` : 'Unterschrift Vermieter', L, y + 4);
   doc.text(`Erstellt am ${m.date}`, R, y + 4, { align: 'right' });
 
   // Fußzeile mit Seitenzahlen

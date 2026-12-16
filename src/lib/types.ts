@@ -7,7 +7,8 @@ export type AllocationMethod =
   | 'consumption' // Nach Verbrauch
   | 'heating' // Heizkosten nach HeizkostenV (Grundkosten Fläche + Verbrauch)
   | 'manual' // Manuelle Verteilung (Beträge)
-  | 'percentage'; // Individuelle Verteilung (Prozent)
+  | 'percentage' // Individuelle Verteilung (Prozent)
+  | 'flat'; // Fester Betrag je Wohnung – voller Betrag, nicht aufgeteilt
 
 export interface Building {
   name: string;
@@ -24,6 +25,8 @@ export interface Building {
   billingYear: string;
   periodStart: string;
   periodEnd: string;
+  /** Zahlungsfrist für Nachzahlung / Erstattung (ISO-Datum, optional). */
+  paymentDeadline: string;
   notes: string;
 }
 
@@ -83,6 +86,10 @@ export interface Expense {
   consumptionUnit: string;
   /** Werte je Wohnung (Verbrauch, Betrag oder Prozent). Schlüssel "landlord" = Vermieteranteil. */
   values: Record<string, string>;
+  /** Interne Markierung (alt): Thermenwartung wurde einmalig auf "voller Betrag" umgestellt. */
+  flatMigrated?: boolean;
+  /** Interne Markierung: bereits angewendete einmalige Umstellungen des Verteilungsschlüssels. */
+  migrated?: string[];
 }
 
 export interface AppData {

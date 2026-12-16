@@ -127,6 +127,10 @@ export function ExpensesSection({ data, update, calc }: { data: AppData; update:
               }
             />
 
+            {e.method === 'flat' && (
+              <Notice tone="blue">Jede vermietete Wohnung zahlt den eingetragenen Betrag voll – er wird nicht aufgeteilt.</Notice>
+            )}
+
             {e.method === 'units' && (
               <Toggle
                 label="Leerstehende Wohnungen mitzählen"
