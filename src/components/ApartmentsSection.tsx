@@ -127,7 +127,7 @@ export function ApartmentsSection({ data, update }: { data: AppData; update: Upd
                   className={fieldCls}
                 />
               </label>
-              <Num label="Anzahl Personen" value={a.adults} onChange={(v) => setApt(a.id, { adults: v })} integer />
+              <Num label="Anzahl Erwachsener" value={a.adults} onChange={(v) => setApt(a.id, { adults: v })} integer />
               <Num label="Anzahl Kinder" value={a.children} onChange={(v) => setApt(a.id, { children: v })} integer />
               <Num label="Wohnfläche (m²)" value={a.area} onChange={(v) => setApt(a.id, { area: v })} />
               <Num label="Vorauszahlung/Monat (€)" value={a.advanceMonthly} onChange={(v) => setApt(a.id, { advanceMonthly: v })} />
