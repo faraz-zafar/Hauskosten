@@ -4,6 +4,20 @@ import JSZip from 'jszip';
 import type { ApartmentResult, CalculationResult } from './engine';
 import { statementFilename, statementModel, type StatementModel } from './statement';
 import type { AppData } from './types';
+// Eingebettete Schrift (Roboto, Apache-2.0/OFL): korrekte Breiten für €, ÷, × und − auf allen Geräten (auch iPhone)
+import robotoBold from '@expo-google-fonts/roboto/700Bold/Roboto_700Bold.ttf?inline';
+import robotoRegular from '@expo-google-fonts/roboto/400Regular/Roboto_400Regular.ttf?inline';
+
+const FONT = 'Roboto';
+
+function registerFont(doc: jsPDF) {
+  const b64 = (dataUrl: string) => dataUrl.slice(dataUrl.indexOf(',') + 1);
+  doc.addFileToVFS('Roboto-Regular.ttf', b64(robotoRegular));
+  doc.addFont('Roboto-Regular.ttf', FONT, 'normal');
+  doc.addFileToVFS('Roboto-Bold.ttf', b64(robotoBold));
+  doc.addFont('Roboto-Bold.ttf', FONT, 'bold');
+  doc.setFont(FONT, 'normal');
+}
 
 const DARK: [number, number, number] = [15, 23, 42];
 const GREY: [number, number, number] = [100, 116, 139];
@@ -15,13 +29,14 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
   // jsPDF misst geschützte Leerzeichen falsch -> durch normale ersetzen
   const m: StatementModel = JSON.parse(JSON.stringify(statementModel(apt, calc, data)).replace(/\u00a0/g, ' '));
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  registerFont(doc);
   const W = 210;
   const L = 20;
   const R = W - 20;
   doc.setTextColor(...DARK);
 
   // Absenderzeile + Empfänger (Fensterbereich nach DIN 5008)
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(FONT, 'normal');
   doc.setFontSize(7);
   doc.setTextColor(...GREY);
   doc.text([m.landlord.name, m.landlord.address].filter(Boolean).join(' · '), L, 44);
@@ -35,9 +50,9 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
 
   // Vermieterblock rechts
   doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
+  doc.setFont(FONT, 'bold');
   doc.text(m.landlord.name || 'Vermieter', R, 16, { align: 'right' });
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(FONT, 'normal');
   doc.setTextColor(...GREY);
   const lb = [m.landlord.address, m.landlord.contact].filter(Boolean).flatMap((s) => doc.splitTextToSize(s, 75));
   doc.text(lb, R, 21, { align: 'right' });
@@ -45,11 +60,11 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
 
   // Titel
   doc.setTextColor(...DARK);
-  doc.setFont('helvetica', 'bold');
+  doc.setFont(FONT, 'bold');
   doc.setFontSize(17);
   doc.text(m.title, L, 78);
   doc.setFontSize(11);
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(FONT, 'normal');
   doc.text(`Abrechnungsjahr: ${m.year}`, L, 84);
 
   // Abrechnungsdaten
@@ -57,7 +72,7 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
     startY: 88,
     margin: { left: L, right: 20 },
     theme: 'plain',
-    styles: { fontSize: 9, cellPadding: { top: 1, bottom: 1, left: 2, right: 2 }, textColor: DARK },
+    styles: { font: FONT, fontSize: 9, cellPadding: { top: 1, bottom: 1, left: 2, right: 2 }, textColor: DARK },
     columnStyles: { 0: { cellWidth: 45, textColor: GREY } },
     body: m.info,
     tableLineColor: [226, 232, 240],
@@ -66,7 +81,7 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
 
   // Kostenaufstellung
   let y = (doc as any).lastAutoTable.finalY + 7;
-  doc.setFont('helvetica', 'bold');
+  doc.setFont(FONT, 'bold');
   doc.setFontSize(11);
   doc.text('Aufstellung der Betriebskosten', L, y);
   autoTable(doc, {
@@ -76,7 +91,7 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
     head: [['Kostenart', 'Gesamtkosten', 'Schlüssel', 'Basis gesamt', 'Ihre Basis', 'Ihr Anteil']],
     body: m.rows.map((l) => [l.name, l.total, l.method, l.totalBasis, l.basis, l.share]),
     foot: [[{ content: 'Summe Ihrer Betriebskosten', colSpan: 5 }, m.totalCosts]],
-    styles: { fontSize: 8, cellPadding: 1.2, textColor: DARK, overflow: 'linebreak', valign: 'middle' },
+    styles: { font: FONT, fontSize: 8, cellPadding: 1.2, textColor: DARK, overflow: 'linebreak', valign: 'middle' },
     headStyles: { fillColor: DARK, textColor: 255, fontStyle: 'bold' },
     footStyles: { fillColor: LIGHT, textColor: DARK, fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [248, 250, 252] },
@@ -101,7 +116,7 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
     doc.addPage();
     y = 25;
   }
-  doc.setFont('helvetica', 'bold');
+  doc.setFont(FONT, 'bold');
   doc.setFontSize(11);
   doc.text('Ergebnis', L, y);
   const color = m.kind === 'nachzahlung' ? RED : m.kind === 'guthaben' ? GREEN : DARK;
@@ -109,7 +124,7 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
     startY: y + 3,
     margin: { left: L, right: 20 },
     theme: 'plain',
-    styles: { fontSize: 10, cellPadding: 1.6, textColor: DARK },
+    styles: { font: FONT, fontSize: 10, cellPadding: 1.6, textColor: DARK },
     columnStyles: { 1: { halign: 'right' } },
     body: [
       ['Ihre Betriebskosten gesamt', m.totalCosts],
@@ -133,7 +148,7 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
 
   // Zahlungshinweis, Bemerkungen, Unterschrift
   y = (doc as any).lastAutoTable.finalY + 6;
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(FONT, 'normal');
   doc.setFontSize(9);
   const para = (text: string, gap = 2) => {
     const lines = doc.splitTextToSize(text, R - L);
@@ -147,6 +162,56 @@ export function buildStatementPdf(apt: ApartmentResult, calc: CalculationResult,
   };
   para(m.paymentText);
   if (m.notes.trim()) para(`Bemerkungen: ${m.notes}`);
+
+  // Rechenweg im Detail
+  y += 3;
+  if (y > 250) {
+    doc.addPage();
+    y = 25;
+  }
+  doc.setFont(FONT, 'bold');
+  doc.setFontSize(11);
+  doc.text('So wurde Ihr Anteil berechnet', L, y);
+  const detailBody: any[] = [];
+  for (const b of m.details) {
+    detailBody.push([{ content: b.title, colSpan: 3, styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } }]);
+    for (const l of b.lines) {
+      detailBody.push([
+        { content: b.lines.length > 1 || l.name !== b.title ? l.name : '', styles: { cellPadding: { top: 1, bottom: 1, left: 4, right: 1 } } },
+        l.formula,
+        `= ${l.share}`,
+      ]);
+    }
+    if (b.subtotal) detailBody.push([{ content: `Summe ${b.title.replace(/^Total /, '')}`, colSpan: 2, styles: { fontStyle: 'bold' } }, { content: b.subtotal, styles: { fontStyle: 'bold' } }]);
+  }
+  detailBody.push([{ content: 'Ihre Betriebskosten gesamt', colSpan: 2, styles: { fontStyle: 'bold' } }, { content: m.totalCosts, styles: { fontStyle: 'bold' } }]);
+  detailBody.push(['Vorauszahlungen', m.advanceFormula, m.advances]);
+  detailBody.push([
+    { content: m.resultLabel, styles: { fontStyle: 'bold' } },
+    `Kosten − Vorauszahlungen: ${m.resultFormula}`,
+    { content: m.balance, styles: { fontStyle: 'bold' } },
+  ]);
+  autoTable(doc, {
+    startY: y + 3,
+    margin: { left: L, right: 20, bottom: 22 },
+    theme: 'plain',
+    body: detailBody,
+    styles: { font: FONT, fontSize: 8, cellPadding: 1, textColor: DARK, overflow: 'linebreak', valign: 'top' },
+    columnStyles: { 0: { cellWidth: 45 }, 1: { textColor: GREY }, 2: { cellWidth: 26, halign: 'right' } },
+    tableLineColor: [226, 232, 240],
+    tableLineWidth: 0.2,
+  });
+  y = (doc as any).lastAutoTable.finalY + 4;
+  doc.setFont(FONT, 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(...GREY);
+  for (const t of [
+    ...m.legend,
+    'Beträge werden centgenau gerundet; Rundungsdifferenzen von ±0,01 € werden so ausgeglichen, dass die Summe aller Anteile genau den Gesamtkosten entspricht.',
+  ])
+    para(`• ${t}`, 0.5);
+  doc.setTextColor(...DARK);
+  y += 2;
   const legal =
     'Die Abrechnung erfolgt nach den im Mietvertrag vereinbarten Umlageschlüsseln (§ 556 BGB, BetrKV, HeizkostenV). ' +
     'Die zugrunde liegenden Belege können nach Absprache eingesehen werden. Einwendungen sind spätestens bis zum Ablauf ' +

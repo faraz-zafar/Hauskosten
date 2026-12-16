@@ -39,6 +39,12 @@ export function renameDefaultApartments(data: AppData): AppData {
   return changed ? { ...data, apartments } : data;
 }
 
+/** Leerstand = kein Mietername und keine Personen/Kinder. */
+export function isVacantByInput(a: Apartment): boolean {
+  const persons = (Number(a.adults.replace(',', '.')) || 0) + (Number(a.children.replace(',', '.')) || 0);
+  return !a.tenants.some((t) => t.trim()) && persons === 0;
+}
+
 export function newExpense(category = 'sonstige', partial: Partial<Expense> = {}): Expense {
   const cat = categoryByKey(category);
   return {
@@ -136,6 +142,7 @@ export function emptyData(): AppData {
       totalArea: '',
       landlordName: '',
       landlordAddress: '',
+      landlordSameAddress: false,
       landlordContact: '',
       landlordIban: '',
       billingYear: String(y),
@@ -185,8 +192,9 @@ export function sampleData(): AppData {
       totalArea: '320',
       landlordName: 'Max Mustermann',
       landlordAddress: 'Beispielweg 5, 59065 Hamm',
-      landlordContact: 'Tel. 02381 123456 · max@example.de',
-      landlordIban: 'DE00 0000 0000 0000 0000 00',
+      landlordSameAddress: false,
+      landlordContact: 'Tel. 02381 123456',
+      landlordIban: '',
       billingYear: '2025',
       periodStart: '2025-04-01',
       periodEnd: '2025-12-31',
@@ -197,4 +205,16 @@ export function sampleData(): AppData {
     apartments,
     expenses,
   };
+}
+
+/** Aufbereitung gespeicherter/importierter Daten: Vorlage ergänzen, Namen, feste Einstellungen. */
+export function prepareData(data: AppData): AppData {
+  // Kinder zählen als volle Person, Leerstand mit 1 Person (Einstellungen sind nicht mehr editierbar)
+  const fixedSettings = { ...data, settings: { childWeight: '1', vacantPersons: '1' } };
+  // Felder ohne Eingabemöglichkeit zurücksetzen: ganze Abrechnungsperiode, ein Name, Leerstand automatisch
+  const apartments = fixedSettings.apartments.map((a) => {
+    const simple = { ...a, occupancyStart: '', occupancyEnd: '', residentChanges: [], tenants: [a.tenants[0] ?? ''] };
+    return { ...simple, vacant: isVacantByInput(simple) };
+  });
+  return renameDefaultApartments(ensureTemplate({ ...fixedSettings, apartments }));
 }

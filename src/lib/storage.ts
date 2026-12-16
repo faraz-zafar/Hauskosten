@@ -55,6 +55,7 @@ export const AppDataSchema = z.object({
     totalArea: str,
     landlordName: str,
     landlordAddress: str,
+    landlordSameAddress: z.boolean().catch(false),
     landlordContact: str,
     landlordIban: str,
     billingYear: str,

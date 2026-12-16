@@ -20,6 +20,8 @@ export interface Building {
   totalArea: string;
   landlordName: string;
   landlordAddress: string;
+  /** Vermieter wohnt unter der Adresse des Gebäudes. */
+  landlordSameAddress: boolean;
   landlordContact: string;
   landlordIban: string;
   billingYear: string;

@@ -235,6 +235,55 @@ export function StatementDocument({ apt, calc, data }: { apt: ApartmentResult; c
 
       <p className="mt-4">{m.paymentText}</p>
       {m.notes.trim() && <p className="mt-2">Bemerkungen: {m.notes}</p>}
+
+      <h2 className="mt-6 mb-2 font-semibold">So wurde Ihr Anteil berechnet</h2>
+      <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+        {m.details.map((b, bi) => (
+          <div key={bi} className="p-3">
+            <div className="font-medium">{b.title}</div>
+            <div className="mt-1 space-y-1.5">
+              {b.lines.map((l, i) => (
+                <div key={i} className="grid grid-cols-[1fr_auto] gap-x-3 text-[13px]">
+                  <span>
+                    {(b.lines.length > 1 || l.name !== b.title) && <span className="text-slate-700">{l.name}: </span>}
+                    <span className="text-slate-500">{l.formula}</span>
+                  </span>
+                  <span className="whitespace-nowrap text-right tabular">= {l.share}</span>
+                </div>
+              ))}
+              {b.subtotal && (
+                <div className="flex justify-between border-t border-dashed border-slate-200 pt-1.5 font-semibold">
+                  <span>Summe {b.title.replace(/^Total /, '')}</span>
+                  <span className="tabular">{b.subtotal}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+        <div className="flex justify-between gap-3 p-3 font-semibold">
+          <span>Ihre Betriebskosten gesamt</span>
+          <span className="tabular">{m.totalCosts}</span>
+        </div>
+        <div className="grid grid-cols-[1fr_auto] gap-x-3 p-3">
+          <span>
+            Vorauszahlungen<span className="block text-[13px] text-slate-500">{m.advanceFormula}</span>
+          </span>
+          <span className="whitespace-nowrap tabular">{m.advances}</span>
+        </div>
+        <div className="grid grid-cols-[1fr_auto] gap-x-3 bg-slate-50 p-3 font-semibold">
+          <span>
+            {m.resultLabel}
+            <span className="block text-[13px] font-normal text-slate-500">Kosten − Vorauszahlungen: {m.resultFormula}</span>
+          </span>
+          <span className="whitespace-nowrap tabular">{m.balance}</span>
+        </div>
+      </div>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-500">
+        {m.legend.map((t, i) => (
+          <li key={i}>{t}</li>
+        ))}
+        <li>Beträge werden centgenau gerundet; Rundungsdifferenzen von ±0,01 € werden so ausgeglichen, dass die Summe aller Anteile genau den Gesamtkosten entspricht.</li>
+      </ul>
       <p className="mt-3 text-xs text-slate-500">
         Die Abrechnung erfolgt nach den im Mietvertrag vereinbarten Umlageschlüsseln (§ 556 BGB, BetrKV, HeizkostenV). Die zugrunde liegenden Belege
         können nach Absprache eingesehen werden. Einwendungen sind spätestens bis zum Ablauf des zwölften Monats nach Zugang dieser Abrechnung

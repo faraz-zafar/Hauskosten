@@ -443,3 +443,56 @@ describe('Etagennamen', () => {
     expect(out).toEqual(['Erdgeschoss', 'Dachwohnung', '2. Obergeschoss']);
   });
 });
+
+describe('Vereinfachte Wohnungseingabe', () => {
+  it('Leerstand automatisch: kein Name und 0 Personen', async () => {
+    const { isVacantByInput } = await import('./sample');
+    expect(isVacantByInput(newApartment({ tenants: [''], adults: '0', children: '0' }))).toBe(true);
+    expect(isVacantByInput(newApartment({ tenants: [''], adults: '2', children: '0' }))).toBe(false);
+    expect(isVacantByInput(newApartment({ tenants: ['Faraz'], adults: '0', children: '0' }))).toBe(false);
+  });
+
+  it('prepareData setzt ausgeblendete Felder zurück', async () => {
+    const { prepareData } = await import('./sample');
+    const d0 = sampleData();
+    d0.apartments[0] = { ...d0.apartments[0], occupancyStart: '2025-06-01', tenants: ['A', 'B'], residentChanges: [{ id: 'x', from: '2025-07-01', adults: '5', children: '0' }] };
+    const out = prepareData(d0).apartments;
+    expect(out[0].occupancyStart).toBe('');
+    expect(out[0].tenants).toEqual(['A']);
+    expect(out[0].residentChanges).toEqual([]);
+    expect(out.find((a) => a.id === 'og2')!.vacant).toBe(true);
+  });
+
+  it('Beispiel bleibt abgestimmt nach Aufbereitung', async () => {
+    const { prepareData } = await import('./sample');
+    const res = calculateAll(prepareData(sampleData()));
+    for (const r of res.expenses) expect(r.difference.isZero()).toBe(true);
+    expect(res.apartments.filter((a) => a.occupied)).toHaveLength(3);
+  });
+});
+
+describe('Rechenweg auf der Abrechnung', () => {
+  const nb = (x: string) => x.replace(/\s/g, ' ');
+  it('zeigt nachvollziehbare Formeln je Position', () => {
+    const data = sampleData();
+    const res = calculateAll(data);
+    const og1 = res.apartments.find((a) => a.apartment.id === 'og1')!;
+    const m = statementModel(og1, res, data);
+    const all = m.details.flatMap((b) => b.lines.map((l) => `${l.name}: ${nb(l.formula)} = ${nb(l.share)}`));
+    expect(all).toContain('Grundsteuer: 412,50 € × 85 m² ÷ 320 m² = 109,57 €');
+    expect(all).toContain('Trinkwasser: 648,79 € × 4 Pers. ÷ 9 Pers. (inkl. 1 Leerst.) = 288,35 €');
+    expect(all).toContain('Stromabrechnung: 163,33 € ÷ 4 Wohnungen = 40,83 €');
+    expect(all).toContain('Thermenwartung: 369,33 € (voller Betrag je Wohnung) = 369,33 €');
+    expect(nb(m.advanceFormula)).toBe('9 Monate × 172,00 € = 1.548,00 €');
+    expect(nb(m.resultFormula)).toBe(`${nb(m.totalCosts)} − 1.548,00 € = ${nb(m.balance)}`);
+    expect(m.details[0].subtotal).not.toBeNull();
+    expect(m.legend.length).toBeGreaterThan(0);
+  });
+
+  it('Guthaben wird mit Minus dargestellt', () => {
+    const data = sampleData();
+    const res = calculateAll(data);
+    const gut = res.apartments.find((a) => a.kind === 'guthaben');
+    if (gut) expect(statementModel(gut, res, data).resultFormula).toContain('= −');
+  });
+});

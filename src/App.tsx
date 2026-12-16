@@ -7,18 +7,19 @@ import { ExpensesSection } from './components/ExpensesSection';
 import { StatementView } from './components/StatementView';
 import { BalanceText, SummarySection } from './components/SummarySection';
 import { Badge, Button, Section } from './components/ui';
+import { streetLine } from './lib/address';
 import { calculateAll } from './lib/engine';
 import { fmtDate, fmtEUR, fmtNum, slug } from './lib/format';
 import { pdfBlob, zipBlob } from './lib/pdfLazy';
 import { downloadBlob, statementFilename } from './lib/statement';
-import { emptyData, ensureTemplate, renameDefaultApartments, sampleData } from './lib/sample';
+import { emptyData, prepareData, sampleData } from './lib/sample';
 import { clearData, loadData, parseAppData, saveData } from './lib/storage';
 import type { AppData } from './lib/types';
 
 export default function App() {
   const [data, setData] = useState<AppData>(() => {
     const saved = loadData();
-    return saved ? renameDefaultApartments(ensureTemplate(saved)) : emptyData();
+    return saved ? prepareData(saved) : emptyData();
   });
   const [viewId, setViewId] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -46,13 +47,13 @@ export default function App() {
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    downloadBlob(blob, `Nebenkosten_${data.building.billingYear}_${slug(data.building.name || 'Gebaeude')}.json`);
+    downloadBlob(blob, `Nebenkosten_${data.building.billingYear}_${slug(streetLine(data.building) || 'Gebaeude')}.json`);
     setMenu(false);
   };
   const importJson = async (f: File) => {
     try {
       const parsed = parseAppData(JSON.parse(await f.text()));
-      if (confirm('Aktuelle Daten durch die importierte Datei ersetzen?')) update(() => renameDefaultApartments(ensureTemplate(parsed)));
+      if (confirm('Aktuelle Daten durch die importierte Datei ersetzen?')) update(() => prepareData(parsed));
     } catch {
       alert('Die Datei konnte nicht gelesen werden. Bitte eine gültige Export-Datei wählen.');
     }
@@ -65,7 +66,7 @@ export default function App() {
   };
   const loadSample = () => {
     setMenu(false);
-    if (confirm('Beispieldaten laden? Ihre aktuellen Daten werden ersetzt.')) update(() => sampleData());
+    if (confirm('Beispieldaten laden? Ihre aktuellen Daten werden ersetzt.')) update(() => prepareData(sampleData()));
   };
   const downloadZip = async () => {
     setZipping(true);
@@ -92,7 +93,7 @@ export default function App() {
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-base font-bold leading-tight">Nebenkosten Rechner</h1>
             <p className="truncate text-xs text-slate-500">
-              {b.name || 'Neues Gebäude'} · {fmtDate(b.periodStart)} – {fmtDate(b.periodEnd)} · {saved ? 'gespeichert' : 'speichert …'}
+              {streetLine(b) || 'Neues Gebäude'} · {fmtDate(b.periodStart)} – {fmtDate(b.periodEnd)} · {saved ? 'gespeichert' : 'speichert …'}
             </p>
           </div>
           <div className="relative">
