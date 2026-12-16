@@ -145,7 +145,7 @@ export function formulaFor(l: ApartmentLine): string {
     case 'area':
     case 'persons':
     case 'consumption':
-      return `${amount} × ${l.basis} ÷ ${r.totalBasis}`;
+      return `${amount} ÷ ${r.totalBasis} × ${l.basis}`;
     case 'heating':
       return `${amount}: Grundkosten nach Wohnfläche, Rest nach Verbrauch (${l.basis} von ${r.totalBasis})`;
     case 'percentage':
@@ -158,12 +158,12 @@ export function formulaFor(l: ApartmentLine): string {
 }
 
 const LEGEND: Record<string, string> = {
-  area: 'Wohnfläche: Kosten × Ihre Wohnfläche ÷ Gesamtwohnfläche des Gebäudes. Nicht vermietete Fläche trägt der Vermieter.',
+  area: 'Wohnfläche: Kosten ÷ Gesamtwohnfläche des Gebäudes × Ihre Wohnfläche. Nicht vermietete Fläche trägt der Vermieter.',
   persons:
-    'Personen: Kosten × Personen in Ihrer Wohnung (Erwachsene + Kinder) ÷ Personen im ganzen Haus. Leerstehende Wohnungen zählen mit 1 Person – diesen Anteil trägt der Vermieter.',
+    'Personen: Kosten ÷ Personen im ganzen Haus × Personen in Ihrer Wohnung (Erwachsene + Kinder). Leerstehende Wohnungen zählen mit 1 Person – diesen Anteil trägt der Vermieter.',
   units: 'Wohneinheiten: Kosten ÷ Anzahl der Wohnungen im Haus. Den Anteil leerstehender Wohnungen trägt der Vermieter.',
   flat: 'Voller Betrag: Die Kosten fallen je Wohnung in voller Höhe an und werden nicht aufgeteilt.',
-  consumption: 'Verbrauch: Kosten × Ihr Verbrauch ÷ Gesamtverbrauch.',
+  consumption: 'Verbrauch: Kosten ÷ Gesamtverbrauch × Ihr Verbrauch.',
   heating: 'HeizkostenV: Grundkosten nach Wohnfläche, der übrige Teil nach Verbrauch.',
   percentage: 'Prozent: vereinbarter prozentualer Anteil an den Kosten.',
   manual: 'Manuell: vereinbarter fester Betrag.',

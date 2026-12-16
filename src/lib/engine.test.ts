@@ -479,8 +479,8 @@ describe('Rechenweg auf der Abrechnung', () => {
     const og1 = res.apartments.find((a) => a.apartment.id === 'og1')!;
     const m = statementModel(og1, res, data);
     const all = m.details.flatMap((b) => b.lines.map((l) => `${l.name}: ${nb(l.formula)} = ${nb(l.share)}`));
-    expect(all).toContain('Grundsteuer: 412,50 € × 85 m² ÷ 320 m² = 109,57 €');
-    expect(all).toContain('Trinkwasser: 648,79 € × 4 Pers. ÷ 9 Pers. (inkl. 1 Leerst.) = 288,35 €');
+    expect(all).toContain('Grundsteuer: 412,50 € ÷ 320 m² × 85 m² = 109,57 €');
+    expect(all).toContain('Trinkwasser: 648,79 € ÷ 9 Pers. (inkl. 1 Leerst.) × 4 Pers. = 288,35 €');
     expect(all).toContain('Stromabrechnung: 163,33 € ÷ 4 Wohnungen = 40,83 €');
     expect(all).toContain('Thermenwartung: 369,33 € (voller Betrag je Wohnung) = 369,33 €');
     expect(nb(m.advanceFormula)).toBe('9 Monate × 172,00 € = 1.548,00 €');
